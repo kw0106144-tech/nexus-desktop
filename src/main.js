@@ -11,6 +11,8 @@ const saveSt = () => { if (!win || win.isMinimized() || win.isFullScreen()) retu
 const icon = nativeImage.createFromPath(path.join(__dirname, 'icon.png'));
 const inside = (u) => { try { const x = new URL(u); return (x.protocol === 'https:' || process.env.NX_HOME) && x.hostname === HOST; } catch (e) { return false; } };
 const isMail = (u) => { try { return inside(u) && new URL(u).pathname.startsWith('/roundcube'); } catch (e) { return false; } };
+const OXIS_HOST = 'tenders.elhousenigroup.com';
+const isOxis = (u) => { try { const x = new URL(u); return (x.protocol === 'https:' || process.env.NX_OXIS) && x.hostname === (process.env.NX_OXIS || OXIS_HOST); } catch (e) { return false; } };
 const ext = (url) => { if (/^(https?|mailto|tel|whatsapp):/.test(url)) shell.openExternal(url); };
 function ctxMenu(w) {
   w.webContents.on('context-menu', (e, p) => {
@@ -55,8 +57,8 @@ function openMail(url) {
   const b = win ? win.getBounds() : { x: undefined, y: undefined };
   mailWin = new BrowserWindow({ width: 1200, height: 820, x: b.x !== undefined ? b.x + 40 : undefined, y: b.y !== undefined ? b.y + 30 : undefined, title: 'AI Mailbox · NEXUS', icon, backgroundColor: '#ffffff', autoHideMenuBar: false, webPreferences: { contextIsolation: true, spellcheck: true } });
   mailWin.webContents.setUserAgent(mailWin.webContents.getUserAgent().replace(/Electron\/\S+\s?/, '') + ' NexusDesktop/1.0');
-  mailWin.webContents.setWindowOpenHandler(({ url: u }) => { if (inside(u) && !isMail(u)) { show(); win.loadURL(u); } else if (inside(u)) mailWin.loadURL(u); else ext(u); return { action: 'deny' }; });
-  mailWin.webContents.on('will-navigate', (e, u) => { if (!inside(u)) { e.preventDefault(); ext(u); } else if (!isMail(u)) { e.preventDefault(); show(); win.loadURL(u); mailWin.close(); } });
+  mailWin.webContents.setWindowOpenHandler(({ url: u }) => { if (isOxis(u)) openOxis(u); else if (inside(u) && !isMail(u)) { show(); win.loadURL(u); } else if (inside(u)) mailWin.loadURL(u); else ext(u); return { action: 'deny' }; });
+  mailWin.webContents.on('will-navigate', (e, u) => { if (isOxis(u)) { e.preventDefault(); openOxis(u); } else if (!inside(u)) { e.preventDefault(); ext(u); } else if (!isMail(u)) { e.preventDefault(); show(); win.loadURL(u); mailWin.close(); } });
   /* زرار الرجوع في شريط فوق الصفحة نفسها (مش طاير فوق البريد عشان مايغطّيش أي زرار فيه) */
   mailWin.setAutoHideMenuBar(false);
   mailWin.setMenu(Menu.buildFromTemplate([
@@ -69,6 +71,25 @@ function openMail(url) {
   ctxMenu(mailWin);
   mailWin.on('closed', () => { mailWin = null; show(); });
   mailWin.loadURL(url);
+}
+/* OXIS A — مكتب البيانات: بيفتح في شباك جوه البرنامج بدل كروم */
+let oxWin = null;
+function openOxis(url) {
+  if (oxWin && !oxWin.isDestroyed()) { oxWin.loadURL(url); if (oxWin.isMinimized()) oxWin.restore(); oxWin.show(); oxWin.focus(); return; }
+  const b = win ? win.getBounds() : { x: undefined, y: undefined };
+  oxWin = new BrowserWindow({ width: 1280, height: 840, x: b.x !== undefined ? b.x + 60 : undefined, y: b.y !== undefined ? b.y + 40 : undefined, title: 'OXIS A · مكتب البيانات', icon, backgroundColor: '#ffffff', autoHideMenuBar: false, webPreferences: { contextIsolation: true, spellcheck: true } });
+  oxWin.setMenu(Menu.buildFromTemplate([
+    { label: '→  رجوع لـ NEXUS', click: () => { if (oxWin) oxWin.close(); } },
+    { label: 'تحديث', accelerator: 'F5', click: () => { if (oxWin) oxWin.webContents.reload(); } }
+  ]));
+  oxWin.setMenuBarVisibility(true);
+  oxWin.webContents.setUserAgent(oxWin.webContents.getUserAgent().replace(/Electron\/\S+\s?/, '') + ' NexusDesktop/1.0');
+  oxWin.webContents.setWindowOpenHandler(({ url: u }) => { if (isOxis(u)) oxWin.loadURL(u); else if (isMail(u)) openMail(u); else if (inside(u)) { show(); win.loadURL(u); } else ext(u); return { action: 'deny' }; });
+  oxWin.webContents.on('will-navigate', (e, u) => { if (isOxis(u)) return; e.preventDefault(); if (isMail(u)) openMail(u); else if (inside(u)) { show(); win.loadURL(u); } else ext(u); });
+  oxWin.on('page-title-updated', (e) => { e.preventDefault(); });
+  pickFiles(oxWin); ctxMenu(oxWin);
+  oxWin.on('closed', () => { oxWin = null; show(); });
+  oxWin.loadURL(url);
 }
 function show() { if (!win) return create(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function create() {
@@ -84,8 +105,8 @@ function create() {
   pickFiles(win);
   win.loadURL(HOME);
   /* لينكات السيستم جوه التطبيق، وأي حاجة برّه في المتصفح */
-  win.webContents.setWindowOpenHandler(({ url }) => { if (isMail(url)) openMail(url); else if (inside(url)) win.loadURL(url); else ext(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { if (isMail(url)) { e.preventDefault(); openMail(url); } else if (!inside(url) && !url.startsWith('file:')) { e.preventDefault(); ext(url); } });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (isOxis(url)) openOxis(url); else if (isMail(url)) openMail(url); else if (inside(url)) win.loadURL(url); else ext(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (isOxis(url)) { e.preventDefault(); openOxis(url); } else if (isMail(url)) { e.preventDefault(); openMail(url); } else if (!inside(url) && !url.startsWith('file:')) { e.preventDefault(); ext(url); } });
   /* أي طريقة البريد يتفتح بيها في الشباك الأساسي (تحويل من السيرفر أو لينك): يتنقل لشباك البريد، والسيستم يرجع مكانه */
   win.webContents.on('will-redirect', (e, url, inPlace, isMain) => { if (isMain && isMail(url)) { e.preventDefault(); openMail(url); } });
   win.webContents.on('did-navigate', (e, url) => {
