@@ -1,39 +1,8 @@
 {
   "name": "nexus-desktop",
   "productName": "NEXUS",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "NEXUS",
   "author": "Elhouseni Group",
-  "main": "src/main.js",
-  "devDependencies": {
-    "electron": "^33.4.11",
-    "electron-builder": "^25.1.8",
-    "resedit": "^2.0.3"
-  },
-  "build": {
-    "appId": "com.elhouseni.nexus",
-    "productName": "NEXUS",
-    "copyright": "Elhouseni Group",
-    "directories": {
-      "output": "dist",
-      "buildResources": "build"
-    },
-    "files": [
-      "src/**/*"
-    ],
-    "afterPack": "build/afterPack.js",
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon.ico",
-      "signAndEditExecutable": false,
-      "artifactName": "NEXUS-Setup-${version}.exe"
-    }
-  }
+  "main": "src/main.js"
 }

@@ -30,18 +30,41 @@ function ctxMenu(w) {
   });
   w.on('app-command', (e, cmd) => { const h = w.webContents.navigationHistory; if (cmd === 'browser-backward' && h.canGoBack()) h.goBack(); if (cmd === 'browser-forward' && h.canGoForward()) h.goForward(); });
 }
+/* «إرفاق ملف»: الشباك بيفتح اختيار الملفات بتاع الويندوز بنفسه ويحط الملفات في الصفحة */
+function pickFiles(w) {
+  const d = w.webContents.debugger;
+  const on = async () => { try { if (!d.isAttached()) d.attach('1.3'); await d.sendCommand('Page.enable'); await d.sendCommand('Page.setInterceptFileChooserDialog', { enabled: true }); } catch (e) {} };
+  d.on('message', async (e, m, p) => {
+    if (m !== 'Page.fileChooserOpened' || p.backendNodeId === undefined) return;
+    try {
+      const r = process.env.NX_PICK_TEST ? { canceled: false, filePaths: process.env.NX_PICK_TEST.split('|') }
+        : await dialog.showOpenDialog(w, { title: 'اختار الملفات', properties: p.mode === 'selectMultiple' ? ['openFile', 'multiSelections'] : ['openFile'] });
+      if (!r.canceled && r.filePaths.length) await d.sendCommand('DOM.setFileInputFiles', { files: r.filePaths, backendNodeId: p.backendNodeId });
+    } catch (err) {}
+  });
+  d.on('detach', () => setTimeout(() => { if (!quitting && !w.isDestroyed()) on(); }, 500));
+  w.on('close', () => { try { if (d.isAttached()) d.detach(); } catch (e) {} });
+  w.webContents.on('did-start-navigation', (e, u, inPlace, isMain) => { if (isMain && !inPlace) on(); });
+  on();
+}
 /* البريد (AI Mailbox) بيفتح في شباك لوحده، وNEXUS بيفضل زي ما هو */
 let mailWin = null;
 const BACKBTN = (act) => `(()=>{if(document.getElementById('nxback'))return;const b=document.createElement('button');b.id='nxback';b.type='button';b.textContent='→ رجوع لـ NEXUS';b.title='قفل البريد والرجوع للسيستم';b.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#0d5fb0;border:2px solid #fff;border-radius:999px;padding:7px 22px;font:800 15px Segoe UI,Tahoma,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.3);direction:rtl';b.onclick=()=>{${act}};(document.body||document.documentElement).appendChild(b)})()`;
 function openMail(url) {
   if (mailWin && !mailWin.isDestroyed()) { mailWin.loadURL(url); if (mailWin.isMinimized()) mailWin.restore(); mailWin.show(); mailWin.focus(); return; }
   const b = win ? win.getBounds() : { x: undefined, y: undefined };
-  mailWin = new BrowserWindow({ width: 1200, height: 820, x: b.x !== undefined ? b.x + 40 : undefined, y: b.y !== undefined ? b.y + 30 : undefined, title: 'AI Mailbox · NEXUS', icon, backgroundColor: '#ffffff', autoHideMenuBar: true, webPreferences: { contextIsolation: true, spellcheck: true } });
-  mailWin.setMenuBarVisibility(false);
+  mailWin = new BrowserWindow({ width: 1200, height: 820, x: b.x !== undefined ? b.x + 40 : undefined, y: b.y !== undefined ? b.y + 30 : undefined, title: 'AI Mailbox · NEXUS', icon, backgroundColor: '#ffffff', autoHideMenuBar: false, webPreferences: { contextIsolation: true, spellcheck: true } });
   mailWin.webContents.setUserAgent(mailWin.webContents.getUserAgent().replace(/Electron\/\S+\s?/, '') + ' NexusDesktop/1.0');
   mailWin.webContents.setWindowOpenHandler(({ url: u }) => { if (inside(u) && !isMail(u)) { show(); win.loadURL(u); } else if (inside(u)) mailWin.loadURL(u); else ext(u); return { action: 'deny' }; });
   mailWin.webContents.on('will-navigate', (e, u) => { if (!inside(u)) { e.preventDefault(); ext(u); } else if (!isMail(u)) { e.preventDefault(); show(); win.loadURL(u); mailWin.close(); } });
-  mailWin.webContents.on('did-finish-load', () => mailWin.webContents.executeJavaScript(BACKBTN('window.close()')).catch(() => 0));
+  /* زرار الرجوع في شريط فوق الصفحة نفسها (مش طاير فوق البريد عشان مايغطّيش أي زرار فيه) */
+  mailWin.setAutoHideMenuBar(false);
+  mailWin.setMenu(Menu.buildFromTemplate([
+    { label: '→  رجوع لـ NEXUS', click: () => { if (mailWin) mailWin.close(); } },
+    { label: 'تحديث', accelerator: 'F5', click: () => { if (mailWin) mailWin.webContents.reload(); } }
+  ]));
+  mailWin.setMenuBarVisibility(true);
+  pickFiles(mailWin);
   mailWin.on('page-title-updated', (e) => { e.preventDefault(); });
   ctxMenu(mailWin);
   mailWin.on('closed', () => { mailWin = null; show(); });
@@ -58,6 +81,7 @@ function create() {
   if (st.max) win.maximize();
   win.once('ready-to-show', () => win.show());
   win.webContents.setUserAgent(win.webContents.getUserAgent().replace(/Electron\/\S+\s?/, '') + ' NexusDesktop/1.0');
+  pickFiles(win);
   win.loadURL(HOME);
   /* لينكات السيستم جوه التطبيق، وأي حاجة برّه في المتصفح */
   win.webContents.setWindowOpenHandler(({ url }) => { if (isMail(url)) openMail(url); else if (inside(url)) win.loadURL(url); else ext(url); return { action: 'deny' }; });
@@ -115,7 +139,7 @@ function buildTray() {
   tray.setContextMenu(menu()); tray.on('click', show); tray.on('right-click', () => tray.setContextMenu(menu()));
 }
 app.on('second-instance', show);
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; BrowserWindow.getAllWindows().forEach((w) => { try { if (w.webContents.debugger.isAttached()) w.webContents.debugger.detach(); } catch (e) {} }); });
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   /* تسجيل الدخول يفضل محفوظ بعد قفل البرنامج: كوكيز الجلسة بتاعة السيستم والبريد بتتحفظ 30 يوم بدل ما تتمسح */
