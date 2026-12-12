@@ -2,7 +2,7 @@ Unicode true
 ManifestDPIAware true
 SetCompressor /SOLID lzma
 !define APP "NEXUS"
-!define VER "1.0.4"
+!define VER "1.0.5"
 !define EXE "NEXUS.exe"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXUS"
 Name "${APP}"
@@ -11,7 +11,7 @@ InstallDir "$LOCALAPPDATA\Programs\NEXUS"
 InstallDirRegKey HKCU "Software\NEXUS" "InstallDir"
 RequestExecutionLevel user
 BrandingText "NEXUS · Elhouseni Group"
-VIProductVersion "1.0.4.0"
+VIProductVersion "1.0.5.0"
 VIAddVersionKey "ProductName" "NEXUS"
 VIAddVersionKey "CompanyName" "Elhouseni Group"
 VIAddVersionKey "FileDescription" "NEXUS Setup"

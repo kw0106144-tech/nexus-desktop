@@ -118,6 +118,12 @@ app.on('second-instance', show);
 app.on('before-quit', () => { quitting = true; });
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  /* تسجيل الدخول يفضل محفوظ بعد قفل البرنامج: كوكيز الجلسة بتاعة السيستم والبريد بتتحفظ 30 يوم بدل ما تتمسح */
+  const ORIGIN = new URL(HOME).origin, keep = (c) => c.session && (c.domain || '').replace(/^\./, '') === HOST;
+  const persist = (c) => session.defaultSession.cookies.set({ url: ORIGIN + (c.path || '/'), name: c.name, value: c.value, path: c.path, secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite === 'unspecified' ? undefined : c.sameSite, expirationDate: Date.now() / 1000 + 30 * 86400 }).catch(() => 0);
+  session.defaultSession.cookies.on('changed', (e, c, cause, removed) => { if (!removed && keep(c)) persist(c); });
+  session.defaultSession.cookies.get({}).then((l) => l.filter(keep).forEach(persist)).catch(() => 0);
+  app.on('before-quit', () => { session.defaultSession.cookies.flushStore().catch(() => 0); });
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['notifications', 'clipboard-sanitized-write', 'media', 'fullscreen'].includes(perm)));
   /* التنزيلات: بيسأل يحفظ فين، وبيفتح الملف بعد ما يخلص */
   session.defaultSession.on('will-download', (e, item) => {
