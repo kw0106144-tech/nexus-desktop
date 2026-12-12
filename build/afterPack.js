@@ -8,6 +8,6 @@ exports.default = async (ctx) => {
   ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, 1, 1033, ico.icons.map((i) => i.data));
   const vi = ResEdit.Resource.VersionInfo.fromEntries(res.entries)[0];
   vi.setStringValues({ lang: 1033, codepage: 1200 }, { ProductName: 'NEXUS', FileDescription: 'NEXUS', CompanyName: 'Elhouseni Group', OriginalFilename: 'NEXUS.exe', LegalCopyright: 'Elhouseni Group' });
-  vi.setFileVersion(1, 0, 5, 0); vi.setProductVersion(1, 0, 5, 0); vi.outputToResourceEntries(res.entries);
+  const [a, b, c] = ctx.packager.appInfo.version.split('.').map(Number); vi.setFileVersion(a, b, c, 0); vi.setProductVersion(a, b, c, 0); vi.outputToResourceEntries(res.entries);
   res.outputResource(e); fs.writeFileSync(exe, Buffer.from(e.generate()));
 };
