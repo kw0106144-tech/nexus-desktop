@@ -1,7 +1,7 @@
 {
- "version": "1.0.4",
- "file": "NEXUS-Setup-1.0.4.exe",
- "size": 83852365,
- "sha256": "3926ae8e00b2cb3473831d2a748ccd038a0a4ee95e787e09e6dbf83210915ead",
- "notes": "• البريد بيفتح في شباك لوحده فيه زرار «رجوع لـ NEXUS»\n• تحديث تلقائي"
+ "version": "1.0.5",
+ "file": "NEXUS-Setup-1.0.5.exe",
+ "size": 83867092,
+ "sha256": "17e45b57adeb4c0e3a852cae7ede0fb59e898e252fe80cd980e93fe86882dc1f",
+ "notes": "• تسجيل الدخول في البريد بيفضل محفوظ بعد قفل البرنامج"
 }
